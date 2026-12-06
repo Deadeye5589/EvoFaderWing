@@ -61,6 +61,7 @@ void setup() {
   loadAllConfig();
 
   moveAllFadersToSetpoints();
+  waitForFaderMoves();  // Moves are non-blocking; wait here so touch calibration sees parked faders
   // Calibrate touch sensor once faders are parked at center
   runTouchCalibration();
 
@@ -103,24 +104,31 @@ void loop() {
     SYSTEM_DEBUG_PRINT("[RESET] Reset check window expired.");
   }
   
-  checkFaderRetry();  // Check for hung fader
+  checkFaderRetry();  // Restart timed-out fader moves after their retry interval
+
+  // Drive moving faders (non-blocking). Called several times per loop for a steady control rate;
+  // it is rate-limited internally and also runs from yield() during blocking code.
+  serviceFaderMotion();
 
   // Check for manual fader movement
   handleFaders();
 
   // Handle I2C Polling for encoders keypresses and encoder key press
   handleI2c();
+  serviceFaderMotion();
 
   // Process queued OSC packets from UDP callback
   processOscQueue();
-  
+  serviceFaderMotion();
+
     
   // Process touch changes 
   if (processTouchChanges()) { updateBrightnessOnFaderTouchChange(); }
 
   // Check for web requests
   pollWebServer();
-  
+  serviceFaderMotion();
+
 
   // Handle touch sensor errors, no longer needed used for debugging
   if (hasTouchError()) {

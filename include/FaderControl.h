@@ -17,7 +17,11 @@ void handleFaders();
 
 //Fader movement
 void setFaderSetpoint(int faderIndex, int oscValue);
-void moveAllFadersToSetpoints();
+void moveAllFadersToSetpoints();   // Non-blocking: starts moves, serviceFaderMotion() drives them
+void serviceFaderMotion();         // Call often; also runs from yield()
+bool anyFaderMoving();
+void waitForFaderMoves(unsigned long maxWaitMs = 10000);  // Blocking, for setup only
+void cancelAllFaderMoves();
 void resetFaderOwnership();  // Clear manualOverride on all faders (call on desk unlock)
 
 

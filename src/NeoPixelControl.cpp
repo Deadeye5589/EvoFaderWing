@@ -65,7 +65,21 @@ void updateNeoPixels() {
       f.lastReportedBrightness = f.currentBrightness;
     }
 
-    if (!Fconfig.useLevelPixels) {
+    // Move timeout: flash the whole strip red (150 ms on / 50 ms off) without blocking
+    bool failFlashOn = false;
+    if ((long)(f.failFlashUntil - now) > 0) {
+      unsigned long remaining = f.failFlashUntil - now;
+      failFlashOn = (remaining % 200) >= 50;
+    }
+
+    if (failFlashOn) {
+      color = pixels.Color(Fconfig.touchedBrightness, 0, 0);
+      needsUpdate = (color != f.lastRenderedColor);
+      for (int j = 0; j < PIXELS_PER_FADER; j++) {
+        pixels.setPixelColor(i * PIXELS_PER_FADER + j, color);
+      }
+      f.lastRenderedSetpoint = 255;  // Re-render level bars once the flash ends
+    } else if (!Fconfig.useLevelPixels) {
       needsUpdate = (color != f.lastRenderedColor);
       // Legacy mode: fill all pixels for this fader with the scaled color
       for (int j = 0; j < PIXELS_PER_FADER; j++) {

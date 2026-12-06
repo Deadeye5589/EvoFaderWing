@@ -25,6 +25,13 @@ void initializeFaders() {
     faders[i].motorEnabled = true;
     faders[i].failureCount = 0;
     faders[i].lastFailureTime = 0;
+    faders[i].moving = false;
+    faders[i].moveTarget = 0;
+    faders[i].moveBestDiff = 255;
+    faders[i].moveProgressTime = 0;
+    faders[i].retryPending = false;
+    faders[i].retryAt = 0;
+    faders[i].failFlashUntil = 0;
     faders[i].lastReportedValue = -1;
     faders[i].lastAnalogValue = -1;
     faders[i].lastSampledOscValue = -1;
@@ -93,6 +100,8 @@ void configureFaderPins() {
 void calibrateFaders() {
   CAL_DEBUG_PRINTF("Calibration started at PWM: %d", Fconfig.calibratePwm);
   calibrationInProgress = true;
+  // Calibration drives the motors directly; drop any pending non-blocking moves first
+  cancelAllFaderMoves();
 
   // Re-enable any faders that were previously disabled due to movement failures
   for (int i = 0; i < NUM_FADERS; i++) {

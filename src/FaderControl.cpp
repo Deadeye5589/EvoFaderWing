@@ -5,10 +5,8 @@
 #include "WebServer.h"
 #include "Utils.h"
 #include "NeoPixelControl.h"
+#include <EventResponder.h>
 
-bool FaderRetryPending = false;
-unsigned long FaderRetryTime = 0;
-static bool FaderMoveActive = false;
 static const uint8_t MANUAL_DETECT_DELTA = 1;
 static const unsigned long MANUAL_OVERRIDE_HOLD_MS = 500;
 static const unsigned long REMOTE_CONTROL_LOCKOUT_MS = 800;
@@ -94,164 +92,177 @@ int calculateVelocityPWM(int difference) {
 
 
 //================================
-// MOVE ALL FADERs TO SETPOINT
+// NON-BLOCKING FADER MOVEMENT
 //================================
+// moveAllFadersToSetpoints() only starts moves; serviceFaderMotion() drives each moving fader a
+// little every call. It is called from loop() and also from yield() (via an EventResponder), so
+// motors stay under control even while other code blocks in delay() or a slow web response.
 
-void moveAllFadersToSetpoints() {
-  if (FaderMoveActive) {
-    // Already running; let the current pass finish using updated setpoints
+static const unsigned long FADER_SERVICE_INTERVAL_US = 1000;  // Max motor control rate (1 kHz)
+static const unsigned long FADER_FAIL_FLASH_MS = 600;         // Red flash after a move timeout
+
+static EventResponder faderMotionEvent;
+static bool faderMotionHookAttached = false;
+
+// Run serviceFaderMotion() from yield() so blocking code elsewhere cannot leave a motor running unattended
+static void attachFaderMotionHook() {
+  if (faderMotionHookAttached) {
     return;
   }
-  FaderMoveActive = true;
+  faderMotionHookAttached = true;
+  faderMotionEvent.attach([](EventResponderRef r) {
+    serviceFaderMotion();
+    r.triggerEvent();  // Re-arm for the next yield()
+  });
+  faderMotionEvent.triggerEvent();
+}
 
-  bool allFadersAtTarget = false;
-  unsigned long moveStartTime = millis();
+static void stopFaderMove(Fader& f) {
+  driveMotorWithPWM(f, 0, 0);
+  f.moving = false;
+}
 
-  while (!allFadersAtTarget) {
-    allFadersAtTarget = true; // Assume all are at target until proven otherwise
-    
+// A move made no progress for FADER_MOVE_TIMEOUT: count the failure, flash, then retry or disable
+static void handleFaderMoveTimeout(Fader& f, unsigned long now) {
+  stopFaderMove(f);
+  f.failureCount++;
+  f.lastFailureTime = now;
+  f.failFlashUntil = now + FADER_FAIL_FLASH_MS;
 
-    for (int i = 0; i < NUM_FADERS; i++) {
-      Fader& f = faders[i];
+  if (f.failureCount >= FADER_MAX_FAILURES) {
+    f.motorEnabled = false;
+    f.retryPending = false;
+    f.red = 255;
+    f.green = 0;
+    f.blue = 0;
+    FADER_ERROR_PRINTF("Fader %d disabled after %u consecutive failures", f.oscID, f.failureCount);
+  } else {
+    f.retryPending = true;
+    f.retryAt = now + RETRY_INTERVAL;
+    FADER_ERROR_PRINTF("Fader %d movement timeout - will retry in %lu ms", f.oscID, RETRY_INTERVAL);
+  }
+}
 
-      if (!f.motorEnabled) {
-        // Disabled motors are treated as parked; ensure power is off
-        driveMotorWithPWM(f, 0, 0);
-        continue;
-      }
-      
-      // Read current position as OSC value
-      int currentOscValue = readFadertoOSC(f);
-      
-      
-      // Calculate difference in OSC units
-      int difference = f.setpoint - currentOscValue;
-      
-      // Check if we need to move this fader (using a smaller tolerance for OSC units) IF NOT TOUCHING IT
-      bool manualOwnershipActive = allowFaderOscWithoutTouchMode() && f.manualOverride;
-      if (abs(difference) > Fconfig.targetTolerance && !f.touched && !manualOwnershipActive) {
-        allFadersAtTarget = false; // At least one fader is not at target
-        
-        if (difference > 0) {
-          // Need to move up
-          int pwm = calculateVelocityPWM(difference);
-          driveMotorWithPWM(f, 1, pwm);
-        } else {
-          // Need to move down  
-          int pwm = calculateVelocityPWM(difference);
-          driveMotorWithPWM(f, -1, pwm);
-        }
+void serviceFaderMotion() {
+  static unsigned long lastServiceUs = 0;
+  const unsigned long nowUs = micros();
+  if (nowUs - lastServiceUs < FADER_SERVICE_INTERVAL_US) {
+    return;
+  }
+  lastServiceUs = nowUs;
 
-        } else {
-          // Fader is at target, stop motor
-          driveMotorWithPWM(f, 0, 0);
-        }
+  // Calibration drives the motors itself
+  if (calibrationInProgress) {
+    return;
+  }
 
+  const unsigned long now = millis();
+
+  for (int i = 0; i < NUM_FADERS; i++) {
+    Fader& f = faders[i];
+    if (!f.moving) {
+      continue;
     }
-    
-    // Yield to prevent overwhelming the system
+
+    if (!f.motorEnabled) {
+      stopFaderMove(f);
+      continue;
+    }
+
+    // Touched or manually owned faders are left alone (not a failure)
+    bool manualOwnershipActive = allowFaderOscWithoutTouchMode() && f.manualOverride;
+    if (f.touched || manualOwnershipActive) {
+      stopFaderMove(f);
+      continue;
+    }
+
+    // Target changed while moving: restart stall tracking for the new target
+    if (f.setpoint != f.moveTarget) {
+      f.moveTarget = f.setpoint;
+      f.moveBestDiff = 255;
+      f.moveProgressTime = now;
+    }
+
+    int currentOscValue = readFadertoOSC(f);
+    int difference = f.setpoint - currentOscValue;
+    int absDifference = abs(difference);
+
+    if (absDifference <= Fconfig.targetTolerance) {
+      // Arrived
+      stopFaderMove(f);
+      f.failureCount = 0;
+      f.retryPending = false;
+      continue;
+    }
+
+    // Stall detection: time out only when the fader stops getting closer
+    if (absDifference < f.moveBestDiff) {
+      f.moveBestDiff = (uint8_t)absDifference;
+      f.moveProgressTime = now;
+    } else if (now - f.moveProgressTime > FADER_MOVE_TIMEOUT) {
+      handleFaderMoveTimeout(f, now);
+      continue;
+    }
+
+    driveMotorWithPWM(f, difference > 0 ? 1 : -1, calculateVelocityPWM(difference));
+  }
+}
+
+static void startFaderMove(Fader& f, unsigned long now) {
+  if (!f.motorEnabled) {
+    return;
+  }
+  if (!f.moving || f.moveTarget != f.setpoint) {
+    f.moveTarget = f.setpoint;
+    f.moveBestDiff = 255;
+    f.moveProgressTime = now;
+  }
+  f.moving = true;
+  f.retryPending = false;
+}
+
+// Start moving every fader toward its setpoint. Returns immediately; faders already at
+// their setpoint finish on the first service pass. Faders already moving keep their stall timer
+// unless their target changed.
+void moveAllFadersToSetpoints() {
+  attachFaderMotionHook();
+
+  const unsigned long now = millis();
+  for (int i = 0; i < NUM_FADERS; i++) {
+    startFaderMove(faders[i], now);
+  }
+  serviceFaderMotion();
+}
+
+bool anyFaderMoving() {
+  for (int i = 0; i < NUM_FADERS; i++) {
+    if (faders[i].moving) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Blocking wait used during setup, where the next step needs the faders parked.
+// Each move ends on arrival or on its stall timeout; the overall guard is only a backstop.
+void waitForFaderMoves(unsigned long maxWaitMs) {
+  const unsigned long start = millis();
+  while (anyFaderMoving() && (millis() - start < maxWaitMs)) {
+    serviceFaderMotion();
     yield();
-    
-    // Add timeout protection to prevent infinite loops
-
-    if (millis() - moveStartTime > FADER_MOVE_TIMEOUT) {
-      // Stop all motors and flash red on faders that didn't reach target
-      bool failed[NUM_FADERS] = {false};
-      bool retryNeeded = false;
-      uint8_t origColors[NUM_FADERS][3] = {{0}};
-      uint8_t scaledRed = (uint8_t)((255UL * Fconfig.touchedBrightness) / 255UL);
-
-      for (int i = 0; i < NUM_FADERS; i++) {
-        Fader& f = faders[i];
-        driveMotorWithPWM(f, 0, 0);
-
-        if (!f.motorEnabled) {
-          continue;
-        }
-
-        int currentOscValue = readFadertoOSC(f);
-        int difference = f.setpoint - currentOscValue;
-        bool manualOwnershipActive = allowFaderOscWithoutTouchMode() && f.manualOverride;
-        if (abs(difference) > Fconfig.targetTolerance && !f.touched && !manualOwnershipActive) {
-          failed[i] = true;
-          origColors[i][0] = f.red;
-          origColors[i][1] = f.green;
-          origColors[i][2] = f.blue;
-        }
-      }
-
-      // Flash all failed faders together (full strip red) without using
-      for (int flash = 0; flash < 3; flash++) {
-        for (int i = 0; i < NUM_FADERS; i++) {
-          if (!failed[i]) continue;
-          for (int j = 0; j < PIXELS_PER_FADER; j++) {
-            pixels.setPixelColor(i * PIXELS_PER_FADER + j, pixels.Color(scaledRed, 0, 0));
-          }
-        }
-        pixels.show();
-        delay(150);
-
-        for (int i = 0; i < NUM_FADERS; i++) {
-          if (!failed[i]) continue;
-          for (int j = 0; j < PIXELS_PER_FADER; j++) {
-            pixels.setPixelColor(i * PIXELS_PER_FADER + j, pixels.Color(origColors[i][0], origColors[i][1], origColors[i][2]));
-          }
-        }
-        pixels.show();
-        delay(50);
-      }
-      // The flash wrote the strip directly; force the next updateNeoPixels() to push the real state
-      invalidateNeoPixelRenderCache();
-
-      // Track failures and disable motors that repeatedly time out
-      unsigned long failureTime = millis();
-      for (int i = 0; i < NUM_FADERS; i++) {
-        if (!failed[i]) {
-          continue;
-        }
-
-        Fader& f = faders[i];
-        f.failureCount++;
-        f.lastFailureTime = failureTime;
-
-        if (f.failureCount >= FADER_MAX_FAILURES) {
-          f.motorEnabled = false;
-          f.red = 255;
-          f.green = 0;
-          f.blue = 0;
-          FADER_ERROR_PRINTF("Fader %d disabled after %u consecutive failures", f.oscID, f.failureCount);
-        } else {
-          retryNeeded = true;
-        }
-      }
-      
-      // Set retry flag for remaining enabled faders that still need movement
-      if (retryNeeded) {
-        FaderRetryPending = true;
-        FaderRetryTime = millis() + RETRY_INTERVAL;
-      } else {
-        FaderRetryPending = false;
-      }
-      
-      if (retryNeeded) {
-        FADER_ERROR_PRINTF("Fader movement timeout - will retry in %lu seconds", RETRY_INTERVAL / 1000);
-      } else {
-        FADER_ERROR_PRINT("Fader movement timeout - disabling stuck fader(s) with no retry");
-      }
-      break;
-    }
-
   }
-  
-  if (allFadersAtTarget) {
-    for (int i = 0; i < NUM_FADERS; i++) {
-      if (faders[i].motorEnabled) {
-        faders[i].failureCount = 0;
-      }
-    }
-    FaderRetryPending = false;
+  if (anyFaderMoving()) {
+    FADER_ERROR_PRINT("waitForFaderMoves guard expired; stopping all moves");
+    cancelAllFaderMoves();
   }
-  FaderMoveActive = false;
+}
+
+// Stop all motors and drop pending moves and retries (used before calibration)
+void cancelAllFaderMoves() {
+  for (int i = 0; i < NUM_FADERS; i++) {
+    stopFaderMove(faders[i]);
+    faders[i].retryPending = false;
+  }
 }
 
 // Function to set a new setpoint for a specific fader (called when OSC message received)
@@ -303,7 +314,7 @@ void handleFaders() {
       if (f.touched) {
         f.manualOverride = false;
       } else {
-        if (!FaderMoveActive && !calibrationInProgress && !remoteLockoutActive && localMovement) {
+        if (!f.moving && !calibrationInProgress && !remoteLockoutActive && localMovement) {
           if (!f.manualOverride) {
             FADER_DEBUG_PRINTF("Fader %d manual override ON", f.oscID);
           }
@@ -428,10 +439,14 @@ int getFaderIndexFromID(int id) {
 }
 
 
+// Restart timed-out moves once their retry interval has passed (per fader)
 void checkFaderRetry() {
-  if (FaderRetryPending && millis() >= FaderRetryTime) {
-    FaderRetryPending = false;
-    FADER_ERROR_PRINT("Retrying fader movement...");
-    moveAllFadersToSetpoints();
+  const unsigned long now = millis();
+  for (int i = 0; i < NUM_FADERS; i++) {
+    Fader& f = faders[i];
+    if (f.retryPending && (long)(now - f.retryAt) >= 0) {
+      FADER_ERROR_PRINTF("Retrying fader %d movement...", f.oscID);
+      startFaderMove(f, now);
+    }
   }
 }

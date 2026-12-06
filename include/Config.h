@@ -220,6 +220,15 @@ struct Fader {
   uint8_t failureCount;     // Consecutive failures to reach target
   unsigned long lastFailureTime; // Timestamp of last failure
 
+  // Non-blocking motor movement state (serviced by serviceFaderMotion)
+  bool moving;                      // Motor is driving toward moveTarget
+  uint8_t moveTarget;               // Setpoint the current move was started for
+  uint8_t moveBestDiff;             // Closest distance to target seen during this move (255 = not sampled yet)
+  unsigned long moveProgressTime;   // Last time the fader got closer to the target (stall detection)
+  bool retryPending;                // A timed-out move will be retried at retryAt
+  unsigned long retryAt;
+  unsigned long failFlashUntil;     // Pixels flash red until this time after a move timeout
+
   uint8_t lastReportedValue;    // Last value printed or sent
   uint8_t lastSentOscValue;     // Last value sent via OSC
 
