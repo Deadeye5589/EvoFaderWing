@@ -853,7 +853,10 @@ function main(...)
                 pageSettleGuardTicks = pageSettleGuardTicks - 1
             end
 
-            if GetVar(GlobalVars(), "forceReload") == true then
+            -- forceReload is set by the plugin menu (true) or by the wing on (re)connect via
+            -- OSC /cmd 'SetGlobalVariable "forceReload" 1', which arrives as a number or string
+            local forceReloadVar = GetVar(GlobalVars(), "forceReload")
+            if forceReloadVar == true or forceReloadVar == 1 or forceReloadVar == "1" or forceReloadVar == "true" then
                 forceReload = true
                 markStateDirty()
                 markAllExecsDirty()

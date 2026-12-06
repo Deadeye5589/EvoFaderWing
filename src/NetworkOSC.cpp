@@ -47,6 +47,43 @@ static volatile uint8_t oscQueueCount = 0;
 static volatile uint32_t oscQueueDrops = 0;
 static volatile uint32_t oscOversizeDrops = 0;
 
+//================================
+// PLUGIN RESYNC REQUEST
+//================================
+// The MA3 plugin only sends changes, plus a full resend every ~10 s. After the wing (re)connects
+// it asks for a full resend right away by setting the plugin's forceReload global variable.
+// Sent a few times because UDP is lossy and MA3 may not be reachable the moment the link comes up.
+
+static const char* const kResyncCommand = "SetGlobalVariable \"forceReload\" 1";
+static const unsigned long kResyncDelaysMs[] = {500, 2500, 5000};  // After OSC services start
+static const uint8_t kResyncCount = sizeof(kResyncDelaysMs) / sizeof(kResyncDelaysMs[0]);
+static bool resyncActive = false;
+static uint8_t resyncSent = 0;
+static unsigned long resyncStartMs = 0;
+
+static void scheduleResyncRequests() {
+  resyncActive = true;
+  resyncSent = 0;
+  resyncStartMs = millis();
+}
+
+static void serviceResyncRequests() {
+  if (!resyncActive || !networkServicesRunning()) {
+    return;
+  }
+  if (millis() - resyncStartMs < kResyncDelaysMs[resyncSent]) {
+    return;
+  }
+
+  sendOscMessage("/cmd", ",s", kResyncCommand);
+  resyncSent++;
+  OSC_DEBUG_PRINTF("Requested full resend from MA3 plugin (%u/%u)", resyncSent, kResyncCount);
+
+  if (resyncSent >= kResyncCount) {
+    resyncActive = false;
+  }
+}
+
 // Forward declarations for async callbacks
 void handleBundledExecutorUpdate(LiteOSCParser& parser);
 void handleColorUpdate(LiteOSCParser& parser);
@@ -144,6 +181,7 @@ void startNetworkServices() {
     attachUdpHandler();
     networkServicesStarted = true;
     NETWORK_DEBUG_PRINTF("OSC services started on port %u", netConfig.oscPort);
+    scheduleResyncRequests();  // Ask the MA3 plugin for a full state resend
   } else {
     NETWORK_ERROR_PRINT("Failed to start AsyncUDP listener");
   }
@@ -201,6 +239,8 @@ static void handleOscPacket(const uint8_t* data, size_t len) {
 
 // Pull queued packets from the UDP callback and process a few each loop.
 void processOscQueue() {
+  serviceResyncRequests();
+
   uint8_t processed = 0;
   elapsedMicros budget;
   OscQueueItem pkt{};
