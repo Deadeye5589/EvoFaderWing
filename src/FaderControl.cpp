@@ -200,7 +200,9 @@ void moveAllFadersToSetpoints() {
         pixels.show();
         delay(50);
       }
-      
+      // The flash wrote the strip directly; force the next updateNeoPixels() to push the real state
+      invalidateNeoPixelRenderCache();
+
       // Track failures and disable motors that repeatedly time out
       unsigned long failureTime = millis();
       for (int i = 0; i < NUM_FADERS; i++) {

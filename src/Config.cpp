@@ -90,7 +90,7 @@ ExecConfig execConfig = {
   .staticGreen = 255,
   .staticBlue = 255,
   .useMA3OccupiedBrightness = false,
-  .reserved = {0}
+  .ignoreMA3FaderBrightness = false
 };
 
 //================================

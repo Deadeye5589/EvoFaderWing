@@ -132,18 +132,18 @@ void updateBrightnessOnFaderTouchChange() {
 }
 
 
-// Update all faders to base brightness if not touched, and reset fade timer.
-void updateBaseBrightnessPixels() {
+// Re-target every fader to the configured base or touched brightness after a brightness setting changed.
+// The fade timer is only restarted when the target actually changes, so repeated identical
+// updates (e.g. MA3 resending /ledBrightness) cannot keep restarting and stalling a fade.
+void updateFaderBrightnessTargets() {
   unsigned long now = millis();
 
   for (int i = 0; i < NUM_FADERS; i++) {
     Fader& f = faders[i];
-    if (!f.touched) {
+    uint8_t target = f.touched ? Fconfig.touchedBrightness : Fconfig.baseBrightness;
+    if (f.targetBrightness != target) {
       f.brightnessStartTime = now;
-      f.targetBrightness = Fconfig.baseBrightness;
-      // Optionally, set currentBrightness directly if no fade desired:
-      // f.currentBrightness = Fconfig.baseBrightness;
-
+      f.targetBrightness = target;
     }
   }
 }
@@ -340,6 +340,9 @@ void fadeSequence(unsigned long STAGGER_DELAY, unsigned long COLOR_CYCLE_TIME) {
     faders[i].blue = originalColors[i][2];
   }
 
+  // The animation wrote the strip directly; force the next updateNeoPixels() to push the real state
+  invalidateNeoPixelRenderCache();
+
   markKeyLedsDirty();
   updateKeyLeds();
 }
@@ -372,6 +375,7 @@ void flashAllFadersRed() {
       faders[i].green = originalColors[i][1];
       faders[i].blue = originalColors[i][2];
     }
+    invalidateNeoPixelRenderCache();  // Strip shows red, not the cached colors
     updateNeoPixels();
     delay(100);
   }

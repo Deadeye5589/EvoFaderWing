@@ -31,6 +31,23 @@ void handleTouchInterrupt() {
   touchStateChanged = true;
 }
 
+// Called when the sensor is offline and could not be recovered: release every touched fader so
+// brightness and motor ownership do not stay stuck on "touched". Returns true if anything changed.
+static bool releaseAllTouchesOnSensorFailure() {
+  bool anyReleased = false;
+  for (int i = 0; i < NUM_FADERS; i++) {
+    if (touchConfirmed[i] || faders[i].touched) {
+      touchConfirmed[i] = false;
+      updateTouchTiming(i, false);
+      anyReleased = true;
+    }
+  }
+  if (anyReleased) {
+    TOUCH_ERROR_PRINT("Touch sensor offline - released all touched faders");
+  }
+  return anyReleased;
+}
+
 //================================
 // MTCH2120 IMPLEMENTATION
 //================================
@@ -269,7 +286,8 @@ bool processTouchChanges() {
 
   if (!touchSensor.readButtons(currentTouches)) {
     handleTouchError();
-    return false;
+    // touchErrorOccurred is still set only if the recovery failed
+    return touchErrorOccurred ? releaseAllTouchesOnSensorFailure() : false;
   }
 
   for (int i = 0; i < NUM_FADERS; i++) {
@@ -524,7 +542,8 @@ bool processTouchChanges() {
 
   if (currentTouches == 0xFFFF) {
     handleTouchError();
-    return false;
+    // touchErrorOccurred is still set only if the recovery failed
+    return touchErrorOccurred ? releaseAllTouchesOnSensorFailure() : false;
   }
 
   for (int i = 0; i < NUM_FADERS; i++) {
@@ -926,6 +945,17 @@ static bool readAndApplyMcp(bool& stateUpdated) {
   return true;
 }
 
+// After a failed recovery: forget the pin state so any fader still held when the chip comes back
+// produces a fresh TOUCH edge, then release all touched faders.
+static bool releaseAllOnMcpFailure() {
+  for (int i = 0; i < NUM_FADERS; i++) {
+    rawTouched[i] = false;
+    releaseDebounceActive[i] = false;
+  }
+  lastPinState = MCP23017_TOUCH_MASK;
+  return releaseAllTouchesOnSensorFailure();
+}
+
 bool setupTouch() {
   pinMode(IRQ_PIN, INPUT_PULLUP);
 
@@ -979,7 +1009,7 @@ bool processTouchChanges() {
         (iocon & (MCP_IOCON_MIRROR | MCP_IOCON_ODR)) != MCP_IOCON_EXPECTED) {
       TOUCH_ERROR_PRINTF("MCP23017 config lost (IOCON=0x%02X), reinitializing", iocon);
       handleTouchError();
-      return false;
+      return touchErrorOccurred ? releaseAllOnMcpFailure() : false;
     }
   }
 
@@ -990,6 +1020,9 @@ bool processTouchChanges() {
   for (uint8_t attempt = 0; attempt < MCP_MAX_READS_PER_CALL; attempt++) {
     if (!readAndApplyMcp(stateUpdated)) {
       handleTouchError();
+      if (touchErrorOccurred) {
+        stateUpdated |= releaseAllOnMcpFailure();
+      }
       return stateUpdated;
     }
     if (digitalRead(IRQ_PIN) == HIGH) {

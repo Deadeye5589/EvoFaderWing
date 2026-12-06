@@ -191,7 +191,8 @@ struct ExecConfig {
   uint8_t staticGreen;
   uint8_t staticBlue;
   bool useMA3OccupiedBrightness; // When true, use MA3 LEDBackground for occupied/off (status=1)
-  uint8_t reserved[1];           // Reserved
+  bool ignoreMA3FaderBrightness; // When true, /ledBrightness from MA3 no longer changes fader idle/touched brightness
+                                 // (takes the former reserved byte, which was always 0 -> old behavior by default)
 };
 
 // Touch sensor configuration

@@ -283,7 +283,7 @@ bool loadExecConfig() {
   execConfig.staticGreen = constrain(execConfig.staticGreen, 0, 255);
   execConfig.staticBlue = constrain(execConfig.staticBlue, 0, 255);
   execConfig.useMA3OccupiedBrightness = execConfig.useMA3OccupiedBrightness ? true : false;
-  execConfig.reserved[0] = 0;
+  execConfig.ignoreMA3FaderBrightness = execConfig.ignoreMA3FaderBrightness ? true : false;
 
   markKeyLedsDirty();
   EEPROM_DEBUG_PRINT("Executor LED configuration loaded from EEPROM.");
@@ -342,7 +342,7 @@ void resetToDefaults() {
   execConfig.staticGreen = 255;
   execConfig.staticBlue = 255;
   execConfig.useMA3OccupiedBrightness = false;
-  execConfig.reserved[0] = 0;
+  execConfig.ignoreMA3FaderBrightness = false;
 
   
   // Reset network settings to defaults

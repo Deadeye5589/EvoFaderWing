@@ -19,7 +19,7 @@ extern Adafruit_NeoPixel pixels;
 // Setup and main update
 void setupNeoPixels();
 void updateNeoPixels();
-void updateBaseBrightnessPixels();
+void updateFaderBrightnessTargets();
 void invalidateNeoPixelRenderCache();
 
 void updateBrightnessOnFaderTouchChange();

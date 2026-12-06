@@ -797,6 +797,7 @@ void handleLEDSettingsSave(String request) {
   String execActiveBrightnessStr = getParam(request, "ea");
   bool newUseStaticColor = (request.indexOf("sc=on") >= 0 || request.indexOf("sc=1") >= 0);
   bool newUseMA3OccupiedBrightness = (request.indexOf("ma3ob=on") >= 0 || request.indexOf("ma3ob=1") >= 0);
+  bool newIgnoreMA3FaderBrightness = (request.indexOf("ma3fb=on") >= 0 || request.indexOf("ma3fb=1") >= 0);
   String staticRedStr = getParam(request, "sr");
   String staticGreenStr = getParam(request, "sg");
   String staticBlueStr = getParam(request, "sb");
@@ -817,7 +818,6 @@ void handleLEDSettingsSave(String request) {
   if (baseBrightnessStr.length() > 0) {
     int baseBrightness = baseBrightnessStr.toInt();
     Fconfig.baseBrightness = constrainParam(baseBrightness, 0, 255, Fconfig.baseBrightness);
-    updateBaseBrightnessPixels();
     WEB_DEBUG_PRINTF("Base Brightness saved: %d", Fconfig.baseBrightness);
   }
 
@@ -826,6 +826,9 @@ void handleLEDSettingsSave(String request) {
     Fconfig.touchedBrightness = constrainParam(touchedBrightness, 0, 255, Fconfig.touchedBrightness);
     WEB_DEBUG_PRINTF("Touched Brightness saved: %d", Fconfig.touchedBrightness);
   }
+
+  // Apply new idle/touched levels to touched and untouched faders alike
+  updateFaderBrightnessTargets();
 
   if (fadeTimeStr.length() > 0) {
     int fadeTime = fadeTimeStr.toInt();
@@ -860,6 +863,8 @@ void handleLEDSettingsSave(String request) {
   }
 
   execConfig.useMA3OccupiedBrightness = newUseMA3OccupiedBrightness;
+  execConfig.ignoreMA3FaderBrightness = newIgnoreMA3FaderBrightness;
+  WEB_DEBUG_PRINTF("Ignore MA3 Fader Brightness: %s", execConfig.ignoreMA3FaderBrightness ? "true" : "false");
   execConfig.useStaticColor = newUseStaticColor;
   execConfig.staticRed = parsedStaticR;
   execConfig.staticGreen = parsedStaticG;
@@ -1477,6 +1482,9 @@ void handleLEDSettingsPage() {
               "<div class='form-group'><label>Touched Level</label><input type='number' name='tb' value='"));
   safePrint(Fconfig.touchedBrightness);
   safePrint(F("' min='0' max='255'><p class='help-text'>LED brightness when fader is touched (0-255)</p></div>"
+              "<div class='form-group'><label><input type='checkbox' name='ma3fb' value='on'"));
+  if (execConfig.ignoreMA3FaderBrightness) safePrint(F(" checked"));
+  safePrint(F("> Ignore MA3 Fader Brightness</label><p class='help-text'>When enabled, GrandMA3 /ledBrightness no longer overrides the Idle and Touched levels above.</p></div>"
               "<div class='form-group'><label>Fade Time</label><input type='number' name='ft' value='"));
   safePrint(Fconfig.fadeTime);
   safePrintLn(F("' min='0' max='10000'><p class='help-text'>Time in ms that the LEDs will fade</p></div>"

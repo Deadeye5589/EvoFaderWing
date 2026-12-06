@@ -460,18 +460,22 @@ void handleLedBrightness(LiteOSCParser& parser) {
   uint8_t execBg  = (uint8_t)constrain(parser.getInt(2), 0, 255);
   uint8_t execFb  = (uint8_t)constrain(parser.getInt(3), 0, 255);
 
-  Fconfig.baseBrightness      = faderBg;
-  Fconfig.touchedBrightness   = faderFb;
+  if (!execConfig.ignoreMA3FaderBrightness) {
+    Fconfig.baseBrightness    = faderBg;
+    Fconfig.touchedBrightness = faderFb;
+    updateFaderBrightnessTargets();  // re-target touched and untouched faders
+    invalidateNeoPixelRenderCache();
+  }
   execMaBrightness            = execBg;   // cached; used for status=1 when toggle is on
   execConfig.activeBrightness = execFb;   // status=2 (active) from MA3 LEDFeedback
   // execConfig.baseBrightness (status=1 fallback) stays at EEPROM/web-UI value
 
-  updateBaseBrightnessPixels();  // push new baseBrightness to all currently untouched faders
-  invalidateNeoPixelRenderCache();
   markKeyLedsDirty();
 
-  OSC_DEBUG_PRINTF("LED brightness: faderBg=%d faderFb=%d execBg=%d execFb=%d",
-                   faderBg, faderFb, execBg, execFb);
+  OSC_DEBUG_PRINTF("LED brightness: faderBg=%d faderFb=%d%s execBg=%d execFb=%d",
+                   faderBg, faderFb,
+                   execConfig.ignoreMA3FaderBrightness ? " (ignored)" : "",
+                   execBg, execFb);
 }
 
 
