@@ -191,9 +191,13 @@ struct ExecConfig {
   uint8_t staticGreen;
   uint8_t staticBlue;
   bool useMA3OccupiedBrightness; // When true, use MA3 LEDBackground for occupied/off (status=1)
-  bool ignoreMA3FaderBrightness; // When true, /ledBrightness from MA3 no longer changes fader idle/touched brightness
-                                 // (takes the former reserved byte, which was always 0 -> old behavior by default)
+  uint8_t ignoreMA3BrightnessMask; // MA3_BRIGHTNESS_IGNORE_* bits: /ledBrightness from MA3 is ignored for these
+                                   // (former reserved byte, always 0 -> old behavior; bit0 keeps the earlier bool meaning)
 };
+
+#define MA3_BRIGHTNESS_IGNORE_FADER 0x01  // Fader idle/touched levels
+#define MA3_BRIGHTNESS_IGNORE_EXEC  0x02  // Exec "On" level (LEDFeedback)
+#define MA3_BRIGHTNESS_IGNORE_MASK  (MA3_BRIGHTNESS_IGNORE_FADER | MA3_BRIGHTNESS_IGNORE_EXEC)
 
 // Touch sensor configuration
 struct TouchConfig {
@@ -289,6 +293,7 @@ extern bool deskLocked;
 // MA3 LEDBackground brightness for executors, received via /ledBrightness OSC.
 // Used for status=1 (occupied/off) when execConfig.useMA3OccupiedBrightness is true.
 extern uint8_t execMaBrightness;
+extern bool execMaBrightnessReceived;  // False until the first /ledBrightness; until then the web Off Level is used
 
 // Touch sensor globals
 extern int autoCalibrationMode;

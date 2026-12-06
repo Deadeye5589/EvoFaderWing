@@ -825,6 +825,7 @@ void handleLEDSettingsSave(String request) {
   bool newUseStaticColor = (request.indexOf("sc=on") >= 0 || request.indexOf("sc=1") >= 0);
   bool newUseMA3OccupiedBrightness = (request.indexOf("ma3ob=on") >= 0 || request.indexOf("ma3ob=1") >= 0);
   bool newIgnoreMA3FaderBrightness = (request.indexOf("ma3fb=on") >= 0 || request.indexOf("ma3fb=1") >= 0);
+  bool newIgnoreMA3ExecBrightness = (request.indexOf("ma3eb=on") >= 0 || request.indexOf("ma3eb=1") >= 0);
   String staticRedStr = getParam(request, "sr");
   String staticGreenStr = getParam(request, "sg");
   String staticBlueStr = getParam(request, "sb");
@@ -890,8 +891,12 @@ void handleLEDSettingsSave(String request) {
   }
 
   execConfig.useMA3OccupiedBrightness = newUseMA3OccupiedBrightness;
-  execConfig.ignoreMA3FaderBrightness = newIgnoreMA3FaderBrightness;
-  WEB_DEBUG_PRINTF("Ignore MA3 Fader Brightness: %s", execConfig.ignoreMA3FaderBrightness ? "true" : "false");
+  execConfig.ignoreMA3BrightnessMask =
+      (newIgnoreMA3FaderBrightness ? MA3_BRIGHTNESS_IGNORE_FADER : 0) |
+      (newIgnoreMA3ExecBrightness ? MA3_BRIGHTNESS_IGNORE_EXEC : 0);
+  WEB_DEBUG_PRINTF("Ignore MA3 Brightness: fader=%s exec=%s",
+                   newIgnoreMA3FaderBrightness ? "true" : "false",
+                   newIgnoreMA3ExecBrightness ? "true" : "false");
   execConfig.useStaticColor = newUseStaticColor;
   execConfig.staticRed = parsedStaticR;
   execConfig.staticGreen = parsedStaticG;
@@ -1510,7 +1515,7 @@ void handleLEDSettingsPage() {
   safePrint(Fconfig.touchedBrightness);
   safePrint(F("' min='0' max='255'><p class='help-text'>LED brightness when fader is touched (0-255)</p></div>"
               "<div class='form-group'><label><input type='checkbox' name='ma3fb' value='on'"));
-  if (execConfig.ignoreMA3FaderBrightness) safePrint(F(" checked"));
+  if (execConfig.ignoreMA3BrightnessMask & MA3_BRIGHTNESS_IGNORE_FADER) safePrint(F(" checked"));
   safePrint(F("> Ignore MA3 Fader Brightness</label><p class='help-text'>When enabled, GrandMA3 /ledBrightness no longer overrides the Idle and Touched levels above.</p></div>"
               "<div class='form-group'><label>Fade Time</label><input type='number' name='ft' value='"));
   safePrint(Fconfig.fadeTime);
@@ -1526,13 +1531,16 @@ void handleLEDSettingsPage() {
               "<h3 style='margin: 6px 0;'>Exec LEDs</h3>"
               "<div class='form-group'><label>Off Level</label><input type='number' name='eb' value='"));
   safePrint((int)execConfig.baseBrightness);
-  safePrint(F("' min='0' max='255'><p class='help-text'>Fallback level when populated/off (used when MA3 toggle is off).</p></div>"
+  safePrint(F("' min='0' max='255'><p class='help-text'>Fallback level when populated/off (used when MA3 toggle is off, or until MA3 has sent its value).</p></div>"
               "<div class='form-group'><label><input type='checkbox' name='ma3ob' value='on'"));
   if (execConfig.useMA3OccupiedBrightness) safePrint(F(" checked"));
   safePrint(F("> Use MA3 Brightness for Occupied/Off</label><p class='help-text'>When enabled, the Off Level is driven by GrandMA3 LEDBackground instead of the value above.</p></div>"));
   safePrint(F("<div class='form-group'><label>On Level</label><input type='number' name='ea' value='"));
   safePrint((int)execConfig.activeBrightness);
-  safePrint(F("' min='0' max='255'><p class='help-text'>Level when active/on (driven by MA3 LEDFeedback).</p></div>"
+  safePrint(F("' min='0' max='255'><p class='help-text'>Level when active/on (driven by MA3 LEDFeedback unless ignored below).</p></div>"
+              "<div class='form-group'><label><input type='checkbox' name='ma3eb' value='on'"));
+  if (execConfig.ignoreMA3BrightnessMask & MA3_BRIGHTNESS_IGNORE_EXEC) safePrint(F(" checked"));
+  safePrint(F("> Ignore MA3 Exec On Brightness</label><p class='help-text'>When enabled, GrandMA3 LEDFeedback no longer overrides the On Level above.</p></div>"
               "<div class='form-group'><label><input type='checkbox' name='sc' value='on'"));
   if (execConfig.useStaticColor) safePrint(F(" checked"));
   safePrint(F("> Use Static Color</label><p class='help-text'>Static color overrides appearance.</p></div>"

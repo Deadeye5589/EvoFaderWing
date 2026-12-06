@@ -31,14 +31,15 @@ static uint32_t buildExecColor(int execIndex, uint8_t brightness) {
   }
 
   if (!execConfig.useStaticColor) {
+    // No valid color received yet (or transparent): default to white scaled by brightness.
+    // A received black color stays black (key off).
+    if (!executorColorReceived[execIndex]) {
+      return keyPixels.Color(brightness, brightness, brightness);
+    }
+
     uint8_t baseR = executorColors[execIndex][0];
     uint8_t baseG = executorColors[execIndex][1];
     uint8_t baseB = executorColors[execIndex][2];
-
-    // If no color received yet, default to white scaled by brightness
-    if (baseR == 0 && baseG == 0 && baseB == 0) {
-      return keyPixels.Color(brightness, brightness, brightness);
-    }
 
     uint8_t r = (uint16_t)baseR * brightness / 255;
     uint8_t g = (uint16_t)baseG * brightness / 255;
@@ -97,7 +98,10 @@ void updateKeyLeds() {
     if (status == 2) {
       brightness = execConfig.activeBrightness;
     } else if (status == 1) {
-      brightness = execConfig.useMA3OccupiedBrightness ? execMaBrightness : execConfig.baseBrightness;
+      // Use the web Off Level until MA3 has actually sent its LEDBackground value
+      brightness = (execConfig.useMA3OccupiedBrightness && execMaBrightnessReceived)
+                       ? execMaBrightness
+                       : execConfig.baseBrightness;
     } else {
       brightness = 0;
     }

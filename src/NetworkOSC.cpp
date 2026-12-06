@@ -245,7 +245,8 @@ void handlePageUpdate(const char *address, int value) {
 }
 
 
-static bool parseSimpleColorString(const char* colorString, uint8_t& r, uint8_t& g, uint8_t& b) {
+// Parses "r,g,b[,a]" (',' or ';' separated). Alpha is optional and defaults to 255.
+static bool parseSimpleColorString(const char* colorString, uint8_t& r, uint8_t& g, uint8_t& b, uint8_t& a) {
   if (!colorString) return false;
 
   char buffer[64];
@@ -264,16 +265,27 @@ static bool parseSimpleColorString(const char* colorString, uint8_t& r, uint8_t&
   if (!token) return false;
   b = constrain(atoi(token), 0, 255);
 
+  token = strtok(nullptr, ",;");
+  a = token ? constrain(atoi(token), 0, 255) : 255;
+
   return true;
 }
 
 static void applyColorToExecutor(int oscId, const char* colorString) {
-  uint8_t r, g, b;
-  if (!parseSimpleColorString(colorString, r, g, b)) {
+  uint8_t r, g, b, a;
+  if (!parseSimpleColorString(colorString, r, g, b, a)) {
+    // Unparseable: fall back to "no color" instead of keeping a stale color from another page
+    clearExecutorColorByID(oscId);
     return;
   }
 
-  setExecutorColorByID(oscId, r, g, b);
+  // Alpha 0 = no background color (also what the plugin sends for empty executors) -> white default.
+  // Any other color, including black, is shown as received.
+  if (a == 0) {
+    clearExecutorColorByID(oscId);
+  } else {
+    setExecutorColorByID(oscId, r, g, b);
+  }
 
   if (oscId >= 201 && oscId <= 210) {
     int faderIndex = getFaderIndexFromID(oscId);
@@ -477,22 +489,28 @@ void handleLedBrightness(LiteOSCParser& parser) {
   uint8_t execBg  = (uint8_t)constrain(parser.getInt(2), 0, 255);
   uint8_t execFb  = (uint8_t)constrain(parser.getInt(3), 0, 255);
 
-  if (!execConfig.ignoreMA3FaderBrightness) {
+  const bool ignoreFader = (execConfig.ignoreMA3BrightnessMask & MA3_BRIGHTNESS_IGNORE_FADER) != 0;
+  const bool ignoreExec  = (execConfig.ignoreMA3BrightnessMask & MA3_BRIGHTNESS_IGNORE_EXEC) != 0;
+
+  if (!ignoreFader) {
     Fconfig.baseBrightness    = faderBg;
     Fconfig.touchedBrightness = faderFb;
     updateFaderBrightnessTargets();  // re-target touched and untouched faders
     invalidateNeoPixelRenderCache();
   }
-  execMaBrightness            = execBg;   // cached; used for status=1 when toggle is on
-  execConfig.activeBrightness = execFb;   // status=2 (active) from MA3 LEDFeedback
+  // Occupied/off level is only used when the "Use MA3 Brightness for Occupied/Off" toggle is on
+  execMaBrightness         = execBg;
+  execMaBrightnessReceived = true;
+  if (!ignoreExec) {
+    execConfig.activeBrightness = execFb;   // status=2 (active) from MA3 LEDFeedback
+  }
   // execConfig.baseBrightness (status=1 fallback) stays at EEPROM/web-UI value
 
   markKeyLedsDirty();
 
-  OSC_DEBUG_PRINTF("LED brightness: faderBg=%d faderFb=%d%s execBg=%d execFb=%d",
-                   faderBg, faderFb,
-                   execConfig.ignoreMA3FaderBrightness ? " (ignored)" : "",
-                   execBg, execFb);
+  OSC_DEBUG_PRINTF("LED brightness: faderBg=%d faderFb=%d%s execBg=%d execFb=%d%s",
+                   faderBg, faderFb, ignoreFader ? " (ignored)" : "",
+                   execBg, execFb, ignoreExec ? " (ignored)" : "");
 }
 
 

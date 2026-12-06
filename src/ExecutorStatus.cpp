@@ -14,6 +14,7 @@ const uint16_t EXECUTOR_IDS[NUM_EXECUTORS_TRACKED] = {
 // 0 = not populated, 1 = populated/off, 2 = populated/on
 uint8_t executorStatus[NUM_EXECUTORS_TRACKED] = {0};
 uint8_t executorColors[NUM_EXECUTORS_TRACKED][3] = {{0}};
+bool executorColorReceived[NUM_EXECUTORS_TRACKED] = {false};
 
 int executorIndexFromID(uint16_t execId) {
   for (int i = 0; i < NUM_EXECUTORS_TRACKED; ++i) {
@@ -49,13 +50,15 @@ bool setExecutorColorByIndex(int index, uint8_t r, uint8_t g, uint8_t b) {
   uint8_t gg = g;
   uint8_t bb = b;
 
-  bool changed = (executorColors[index][0] != rr) ||
+  bool changed = !executorColorReceived[index] ||
+                 (executorColors[index][0] != rr) ||
                  (executorColors[index][1] != gg) ||
                  (executorColors[index][2] != bb);
 
   executorColors[index][0] = rr;
   executorColors[index][1] = gg;
   executorColors[index][2] = bb;
+  executorColorReceived[index] = true;
 
   if (changed) {
     markKeyLedsDirty();
@@ -66,4 +69,13 @@ bool setExecutorColorByIndex(int index, uint8_t r, uint8_t g, uint8_t b) {
 
 bool setExecutorColorByID(uint16_t execId, uint8_t r, uint8_t g, uint8_t b) {
   return setExecutorColorByIndex(executorIndexFromID(execId), r, g, b);
+}
+
+void clearExecutorColorByID(uint16_t execId) {
+  int index = executorIndexFromID(execId);
+  if (index < 0 || !executorColorReceived[index]) {
+    return;
+  }
+  executorColorReceived[index] = false;
+  markKeyLedsDirty();
 }

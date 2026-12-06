@@ -90,7 +90,7 @@ ExecConfig execConfig = {
   .staticGreen = 255,
   .staticBlue = 255,
   .useMA3OccupiedBrightness = false,
-  .ignoreMA3FaderBrightness = false
+  .ignoreMA3BrightnessMask = 0
 };
 
 //================================
@@ -116,6 +116,7 @@ bool calibrationInProgress = false;
 
 // MA3 LEDBackground brightness for executors (updated via /ledBrightness OSC; not persisted)
 uint8_t execMaBrightness = 0;
+bool execMaBrightnessReceived = false;
 
 
 //================================
