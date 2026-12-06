@@ -10,8 +10,10 @@
 #include "MTCH2120.h"
 #elif defined(TOUCH_SENSOR_MPR121)
 #include <Adafruit_MPR121.h>
+#elif defined(TOUCH_SENSOR_MCP23017)
+#include <Adafruit_MCP23X17.h>
 #else
-#error "Select a touch sensor via TOUCH_SENSOR_MTCH2120 or TOUCH_SENSOR_MPR121"
+#error "Select a touch sensor via TOUCH_SENSOR_MTCH2120, TOUCH_SENSOR_MPR121 or TOUCH_SENSOR_MCP23017"
 #endif
 
 //================================
@@ -45,6 +47,8 @@ extern Adafruit_MPR121 mpr121;
 extern unsigned long debounceStart[NUM_FADERS];
 #elif defined(TOUCH_SENSOR_MTCH2120)
 extern MTCH2120 touchSensor;
+#elif defined(TOUCH_SENSOR_MCP23017)
+extern Adafruit_MCP23X17 mcp;
 #endif
 
 //================================

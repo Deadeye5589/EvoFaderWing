@@ -92,12 +92,12 @@ static const uint8_t DEBUG_CONFIG_VERSION = 2;
 #define EXECUTOR_ACTIVE_BRIGHTNESS 80 // Default brightness for active/on keys (unpopulated stays dark)
 
 // Touch sensor configuration
-#if defined(TOUCH_SENSOR_MTCH2120) && defined(TOUCH_SENSOR_MPR121)
-#error "Select only one touch sensor: TOUCH_SENSOR_MTCH2120 or TOUCH_SENSOR_MPR121"
+#if (defined(TOUCH_SENSOR_MTCH2120) + defined(TOUCH_SENSOR_MPR121) + defined(TOUCH_SENSOR_MCP23017)) > 1
+#error "Select only one touch sensor: TOUCH_SENSOR_MTCH2120, TOUCH_SENSOR_MPR121 or TOUCH_SENSOR_MCP23017"
 #endif
 
 // Default to MTCH2120
-#if !defined(TOUCH_SENSOR_MTCH2120) && !defined(TOUCH_SENSOR_MPR121)
+#if !defined(TOUCH_SENSOR_MTCH2120) && !defined(TOUCH_SENSOR_MPR121) && !defined(TOUCH_SENSOR_MCP23017)
 #define TOUCH_SENSOR_MTCH2120 1
 #endif
 
@@ -110,6 +110,14 @@ static const uint8_t DEBUG_CONFIG_VERSION = 2;
 #ifndef MPR121_ADDRESS
 #define MPR121_ADDRESS 0x5A
 #endif
+
+// MCP23017 I/O expander with one MTCH101 (open-drain, LOW = touched) per fader.
+// Faders 0-4 on GPA0-GPA4, faders 5-9 on GPB0-GPB4. 16-bit pin value = (GPIOB << 8) | GPIOA.
+#ifndef MCP23017_ADDRESS
+#define MCP23017_ADDRESS 0x20
+#endif
+#define MCP23017_TOUCH_MASK  0x1F1F   // Pins with an MTCH101 attached (inputs with pull-up, IRQ on change)
+#define MCP23017_UNUSED_MASK 0xE0E0   // GPA5-7 / GPB5-7: driven LOW so they never raise the IRQ
 
 //================================
 // PIN ASSIGNMENTS

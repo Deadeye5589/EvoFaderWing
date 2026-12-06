@@ -45,7 +45,7 @@ void setup() {
   initializeFaders();
   configureFaderPins();
   
-  // Initialize touch sensor (MTCH2120)
+  // Initialize touch sensor (MTCH2120 / MPR121 / MCP23017, selected in platformio.ini)
   if (!setupTouch()) {
     TOUCH_ERROR_PRINT("Touch sensor init failed!");
   }

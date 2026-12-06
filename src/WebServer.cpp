@@ -1395,8 +1395,15 @@ void handleFaderSettingsPage() {
     "' min='0' max='255'><p class='help-text'>Motor speed during calibration (lower = gentler)</p></div><button type='submit' class='btn btn-success btn-block'>Save Calibration Speed</button></form>"
     "<form method='post' action='/calibrate'><input type='hidden' name='calibrate' value='1'><button type='submit' class='btn btn-info btn-block'>Run Fader Calibration</button></form>"
     "<p class='help-text'>Calibration also clears any disabled fader motors.</p>"
-    "<div class='divider'></div>"
-    "<form method='get' action='/save'><input type='hidden' name='saveScope' value='calibration_touch'><h3 style='margin: 0 0 10px;'>Touch Sensor</h3>"));
+    "<div class='divider'></div>"));
+
+#if defined(TOUCH_SENSOR_MCP23017)
+  // MTCH101 sensors have no software-adjustable settings, so there is nothing to save here
+  safePrintLn(F("<h3 style='margin: 0 0 10px;'>Touch Sensor</h3>"
+    "<p class='help-text'>MCP23017 + MTCH101: touch sensitivity is set in hardware. No software touch settings are available.</p>"
+    "</div></div>"));
+#else
+  safePrintLn(F("<form method='get' action='/save'><input type='hidden' name='saveScope' value='calibration_touch'><h3 style='margin: 0 0 10px;'>Touch Sensor</h3>"));
 
 #if defined(TOUCH_SENSOR_MTCH2120)
   safePrint(F("<div class='form-group'><label>Auto Calibration (AutoTune)</label><select name='autoCalMode'>"
@@ -1439,6 +1446,7 @@ void handleFaderSettingsPage() {
     "<button type='submit' class='btn btn-primary btn-block'>Save Touch Settings</button>"
     "<p class='help-text' style='margin-top: 12px; color: red;'>Do not touch faders while saving</p>"
     "</form></div></div>"));
+#endif
 
   waitForWriteSpace(800);
   safePrintLn(F("</div>")); // container
