@@ -30,6 +30,7 @@ extern bool wingCmdThru;      // True when thru is active — send only exec num
 void startNetworkServices();
 void stopNetworkServices();
 void restartNetworkServices();
+bool networkServicesRunning();   // True while the OSC UDP listener is active
 void processOscQueue();  // Process queued OSC packets (call from loop)
 
 

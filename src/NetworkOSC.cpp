@@ -124,8 +124,21 @@ void startNetworkServices() {
   bool mdnsOk = MDNS.begin(kServiceName);
   if (!mdnsOk) {
     NETWORK_ERROR_PRINT("Failed to initialize mDNS");
+  } else {
+    // Register the OSC service once per port. addService() adds a duplicate on every call, so
+    // repeated starts (link flaps, listener retries) would otherwise fill the mDNS service slots.
+    static uint16_t mdnsRegisteredPort = 0;
+    if (mdnsRegisteredPort != netConfig.oscPort) {
+      if (mdnsRegisteredPort != 0) {
+        MDNS.removeService("_osc", "_udp", mdnsRegisteredPort);
+      }
+      if (MDNS.addService("_osc", "_udp", netConfig.oscPort)) {
+        mdnsRegisteredPort = netConfig.oscPort;
+      } else {
+        NETWORK_ERROR_PRINT("Failed to register mDNS OSC service");
+      }
+    }
   }
-  MDNS.addService("_osc", "_udp", netConfig.oscPort);
 
   if (oscUdp.listen(netConfig.oscPort)) {
     attachUdpHandler();
@@ -134,6 +147,10 @@ void startNetworkServices() {
   } else {
     NETWORK_ERROR_PRINT("Failed to start AsyncUDP listener");
   }
+}
+
+bool networkServicesRunning() {
+  return networkServicesStarted;
 }
 
 void stopNetworkServices() {

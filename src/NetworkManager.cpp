@@ -39,6 +39,7 @@ static bool g_hasAppliedConfig = false;
 
 static const unsigned long kLinkDebounceMs = 300;
 static const unsigned long kIpLossGraceMs = 1500;
+static const unsigned long kServiceRetryMs = 2000;
 
 static bool hasValidIp(const IPAddress& ip) {
   return ip != IPAddress(0, 0, 0, 0);
@@ -291,6 +292,8 @@ void serviceNetwork() {
   if (linkStable) {
     if (ipValid) {
       g_ipMissingSince = 0;
+      // Restart the DHCP timeout window from the next IP loss, not from the original begin()
+      g_dhcpWaitStartMs = 0;
       newState = NetState::Ready;
     } else {
       bool canHoldReady = g_stateInitialized && g_state == NetState::Ready && hasValidIp(g_lastReadyIp);
@@ -314,6 +317,16 @@ void serviceNetwork() {
   }
 
   handleStateChange(newState, linkStable, effectiveIp);
+
+  // handleStateChange() only starts the OSC listener on a state/IP change. If that start failed,
+  // retry periodically instead of staying deaf until the next link flap.
+  static unsigned long lastServiceRetryMs = 0;
+  if (g_state == NetState::Ready && !networkServicesRunning() &&
+      (now - lastServiceRetryMs >= kServiceRetryMs)) {
+    lastServiceRetryMs = now;
+    NETWORK_ERROR_PRINT("OSC listener not running; retrying start");
+    startNetworkServices();
+  }
 }
 
 bool networkIsConnected() {

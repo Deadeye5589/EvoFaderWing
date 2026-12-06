@@ -25,14 +25,29 @@ EthernetServer server(80);
 EthernetClient client;
 static bool webServerStarted = false;
 
+// Set when a write to the current client stalls. All further writes for this response are
+// skipped, so a browser that stops reading cannot block the main loop for minutes.
+static bool clientWriteFailed = false;
+static constexpr unsigned long kClientStallTimeoutMs = 500;
+
+static void markClientWriteFailed() {
+  if (!clientWriteFailed) {
+    WEB_ERROR_PRINT("Client stalled; aborting response");
+  }
+  clientWriteFailed = true;
+}
+
 static bool writeAllToClient(const uint8_t* data, size_t len) {
   if (data == nullptr || len == 0) {
     return true;
   }
+  if (clientWriteFailed) {
+    return false;
+  }
 
   size_t sent = 0;
   unsigned long lastProgressMs = millis();
-  constexpr unsigned long kWriteTimeoutMs = 2000;
+  constexpr unsigned long kWriteTimeoutMs = kClientStallTimeoutMs;
 
   while (sent < len && client.connected()) {
     int available = client.availableForWrite();
@@ -40,6 +55,7 @@ static bool writeAllToClient(const uint8_t* data, size_t len) {
       Ethernet.loop();
       delay(1);
       if (millis() - lastProgressMs > kWriteTimeoutMs) {
+        markClientWriteFailed();
         return false;
       }
       continue;
@@ -55,6 +71,7 @@ static bool writeAllToClient(const uint8_t* data, size_t len) {
       Ethernet.loop();
       delay(1);
       if (millis() - lastProgressMs > kWriteTimeoutMs) {
+        markClientWriteFailed();
         return false;
       }
       continue;
@@ -64,6 +81,10 @@ static bool writeAllToClient(const uint8_t* data, size_t len) {
     lastProgressMs = millis();
   }
 
+  if (sent != len) {
+    // Client disconnected mid-response; nothing more can be sent
+    clientWriteFailed = true;
+  }
   return sent == len;
 }
 
@@ -141,6 +162,7 @@ void startWebServer() {
 void pollWebServer() {
   client = server.available();
   if (client) {
+    clientWriteFailed = false;  // Fresh budget for each request
     handleWebServer();
   }
 }
@@ -486,8 +508,13 @@ void handleWebServer() {
       send404Response();
     }
     
-    delay(10); // Give the web browser time to receive the data
-    client.stop();
+    if (clientWriteFailed) {
+      // Stalled peer: reset the connection instead of waiting for a graceful close
+      client.abort();
+    } else {
+      delay(10); // Give the web browser time to receive the data
+      client.stop();
+    }
   WEB_DEBUG_PRINT("Client disconnected");
   }
 }
@@ -1686,8 +1713,11 @@ void handleRoot() {
 }
 
 void waitForWriteSpace(size_t minBytes) {
+  if (clientWriteFailed) {
+    return;
+  }
   const unsigned long startMs = millis();
-  constexpr unsigned long kWaitTimeoutMs = 2000;
+  constexpr unsigned long kWaitTimeoutMs = kClientStallTimeoutMs;
   while (client.connected()) {
     int available = client.availableForWrite();
     if (available < 0 || static_cast<size_t>(available) >= minBytes) {
@@ -1696,7 +1726,8 @@ void waitForWriteSpace(size_t minBytes) {
     Ethernet.loop();
     delay(1);
     if (millis() - startMs > kWaitTimeoutMs) {
-      WEB_ERROR_PRINT("waitForWriteSpace timeout; continuing response");
+      WEB_ERROR_PRINT("waitForWriteSpace timeout");
+      markClientWriteFailed();
       break;
     }
   }
