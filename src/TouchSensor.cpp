@@ -37,24 +37,31 @@ void handleTouchInterrupt() {
 #if defined(TOUCH_SENSOR_MTCH2120)
 
 // MTCH2120 tuning defaults (edit here to change sensitivity/clock/drift)
-static constexpr uint8_t DEFAULT_THRESHOLD = 40;
-static constexpr uint8_t DEFAULT_GAIN = 0;
-static constexpr uint8_t DEFAULT_OVERSAMPLING = 3;
-static constexpr uint8_t DEFAULT_MEAS_CLK = 3;                // Measurement clock (CT) lower than 3 causing some coupling 1/2 might work
-static constexpr uint8_t DEFAULT_CSD = 1;
-static constexpr uint8_t DEFAULT_HYSTERESIS = 1;              // Release/HYS code
-static constexpr uint8_t DEFAULT_AKS = 0;                     // higher than 0 will suppress multi/long touches
-static constexpr uint8_t DEFAULT_DETECTION_INTEGRATOR = 4;
+// --- Primary Sensitivity & Timing Fixes ---
+static constexpr uint8_t DEFAULT_THRESHOLD = 20;              // Lowered from 40; tune to ~55% of measured delta
+static constexpr uint8_t DEFAULT_GAIN = 2;                   // Increased from 0 (4x analog gain) to overcome high Cx
+static constexpr uint8_t DEFAULT_OVERSAMPLING = 4;           // Increased from 3 (16 samples) for better SNR on 300mm cable
+static constexpr uint8_t DEFAULT_MEAS_CLK = 5;               // Slower clock (increased from 3) to fully charge 500mm line
+static constexpr uint8_t DEFAULT_CSD = 15;                   // Increased from 1 to allow full RC settling across 500mm
+
+// --- Stability & Noise Adjustments ---
+static constexpr uint8_t DEFAULT_HYSTERESIS = 1;             // Keep at 1 (or 2 if chatter occurs near threshold)
+static constexpr uint8_t DEFAULT_AKS = 0;                    // Keep at 0 unless adjacent wires false-trigger together
+static constexpr uint8_t DEFAULT_DETECTION_INTEGRATOR = 4;   // Good balance (4 consecutive samples = ~120ms response)
 static constexpr uint8_t DEFAULT_ANTI_TOUCH_INTEGRATOR = 5;
 static constexpr uint8_t DEFAULT_TOUCH_DRIFT = 20;
 static constexpr uint8_t DEFAULT_ANTI_TOUCH_DRIFT = 5;
 static constexpr uint8_t DEFAULT_DRIFT_HOLD = 25;
 static constexpr uint8_t DEFAULT_AT_RECAL_THR = 0;
-static constexpr uint16_t DEFAULT_NOISE_THRESHOLD = 20;        //default 15
+
+// --- Frequency Hopping & Noise ---
+static constexpr uint16_t DEFAULT_NOISE_THRESHOLD = 25;      // Slightly raised from 20 to account for Gain = 2
 static constexpr uint8_t DEFAULT_NOISE_INTEGRATION = 3;
 static constexpr uint8_t DEFAULT_HOP_0 = 0;
 static constexpr uint8_t DEFAULT_HOP_1 = 3;
 static constexpr uint8_t DEFAULT_HOP_2 = 7;
+
+// --- Scan Timing ---
 static constexpr uint16_t DEFAULT_TOUCH_PERIOD_MS = 30;
 static constexpr uint16_t DEFAULT_LP_PERIOD_MS = 100;
 static constexpr uint8_t DEFAULT_MAX_ON_TIME = 0;

@@ -82,13 +82,15 @@ void updateNeoPixels() {
 
       for (int j = 0; j < PIXELS_PER_FADER; j++) {
         bool isLit = false;
-        if (j < 12) {
-          int rel = 11 - j;           // left side, bottom = rel 0
-          isLit = rel < litPerSide;
-        } else {
-          int rel = j - 12;           // right side, bottom = rel 0
-          isLit = rel < litPerSide;
-        }
+#ifdef FADER_PIXELS_TOPDOWN
+        // Top-down mounting: strip rotated, bottom/top swapped
+        int rel = (j < 12) ? j            // left side, bottom = pixel 0
+                           : 23 - j;      // right side, bottom = pixel 23
+#else
+        int rel = (j < 12) ? 11 - j       // left side, bottom = pixel 11
+                           : j - 12;      // right side, bottom = pixel 12
+#endif
+        isLit = rel < litPerSide;
         pixels.setPixelColor(i * PIXELS_PER_FADER + j, isLit ? color : pixels.Color(0, 0, 0));
       }
       f.lastRenderedSetpoint = (uint8_t)oscValue;

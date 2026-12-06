@@ -78,6 +78,11 @@ static const uint8_t DEBUG_CONFIG_VERSION = 2;
 #define PIXELS_PER_FADER 24
 #define NUM_PIXELS (NUM_FADERS * PIXELS_PER_FADER)
 
+// Fader pixel mounting orientation (affects level display only)
+// Upright (default): left strip runs top->bottom (pixel 11 = bottom), right strip bottom->top (pixel 12 = bottom)
+// Top-down: strips rotated 180 degrees, so the former bottom pixel is now the top pixel
+// Define FADER_PIXELS_TOPDOWN (e.g. -D FADER_PIXELS_TOPDOWN in platformio.ini) to select top-down mounting
+
 // Executor key NeoPixel strip (40 keys, 2 pixels each)
 #define NUM_EXECUTORS_TRACKED 40
 #define EXECUTOR_PIXELS_PER_KEY 1
