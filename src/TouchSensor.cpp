@@ -739,12 +739,13 @@ static bool rawTouched[NUM_FADERS] = {false};
 static uint16_t lastPinState = MCP23017_TOUCH_MASK;
 
 // Map fader index to its bit in the 16-bit (GPIOB << 8 | GPIOA) value
+// Faders 0-4 are wired to GPB0-GPB4, faders 5-9 to GPA0-GPA4
 static inline uint8_t faderBit(int fader) {
-  return (fader < 5) ? fader : (8 + fader - 5);
+  return (fader < 5) ? (8 + fader) : (fader - 5);
 }
 
 static inline char faderPort(int fader) {
-  return (fader < 5) ? 'A' : 'B';
+  return (fader < 5) ? 'B' : 'A';
 }
 
 static inline uint8_t faderPortPin(int fader) {

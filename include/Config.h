@@ -112,7 +112,7 @@ static const uint8_t DEBUG_CONFIG_VERSION = 2;
 #endif
 
 // MCP23017 I/O expander with one MTCH101 (open-drain, LOW = touched) per fader.
-// Faders 0-4 on GPA0-GPA4, faders 5-9 on GPB0-GPB4. 16-bit pin value = (GPIOB << 8) | GPIOA.
+// Faders 0-4 (1-5) on GPB0-GPB4, faders 5-9 (6-10) on GPA0-GPA4. 16-bit pin value = (GPIOB << 8) | GPIOA.
 #ifndef MCP23017_ADDRESS
 #define MCP23017_ADDRESS 0x20
 #endif
