@@ -5,6 +5,7 @@
 #include "WebServer.h"
 #include "Utils.h"
 #include "NeoPixelControl.h"
+#include "Watchdog.h"
 #include <EventResponder.h>
 
 static const uint8_t MANUAL_DETECT_DELTA = 1;
@@ -174,7 +175,12 @@ void serviceFaderMotion() {
     return;
   }
 
+  if (!anyFaderMoving()) {
+    return;  // Nothing to do; also keeps the trace pointing at the last real motor activity
+  }
+  traceMotion(TRACE_MOTION_SERVICE_ENTER);
   inService = true;
+
   const unsigned long now = millis();
 
   for (int i = 0; i < NUM_FADERS; i++) {
@@ -202,6 +208,7 @@ void serviceFaderMotion() {
       f.moveProgressTime = now;
     }
 
+    traceMotion(TRACE_MOTION_ANALOG_READ, i);
     int currentOscValue = readFadertoOSC(f);
     int difference = f.setpoint - currentOscValue;
     int absDifference = abs(difference);
@@ -223,8 +230,10 @@ void serviceFaderMotion() {
       continue;
     }
 
+    traceMotion(TRACE_MOTION_DRIVE, i);
     driveMotorWithPWM(f, difference > 0 ? 1 : -1, calculateVelocityPWM(difference));
   }
+  traceMotion(TRACE_MOTION_SERVICE_EXIT);
   inService = false;
 }
 
@@ -268,8 +277,9 @@ bool anyFaderMoving() {
 void waitForFaderMoves(unsigned long maxWaitMs) {
   const unsigned long start = millis();
   while (anyFaderMoving() && (millis() - start < maxWaitMs)) {
+    traceMotion(TRACE_MOTION_WAIT_LOOP);
     serviceFaderMotion();
-    yield();
+    watchdogFeed();  // Bounded by maxWaitMs, so progress is guaranteed
   }
   if (anyFaderMoving()) {
     FADER_ERROR_PRINT("waitForFaderMoves guard expired; stopping all moves");

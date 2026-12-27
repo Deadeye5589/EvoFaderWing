@@ -4,6 +4,7 @@
 #include "Utils.h"
 #include "WebServer.h"
 #include "NeoPixelControl.h"
+#include "Watchdog.h"
 
 // Calibration timeout in milliseconds
 const unsigned long calibrationTimeout = 2000;
@@ -162,7 +163,7 @@ void calibrateFaders() {
       delay(10);
       
       pollWebServer();  // Allow web UI to remain responsive
-      yield();          // Let touch sensor and Ethernet process in background
+      watchdogFeed();   // Calibration takes tens of seconds; each sample is progress
       
       // If we reach this point with required plateau count, calibration succeeded
       if (plateau >= PLATEAU_COUNT) {
@@ -204,7 +205,7 @@ void calibrateFaders() {
       delay(10);
 
       pollWebServer();  // Allow web UI to remain responsive
-      yield();          // Let touch sensor and Ethernet process in background
+      watchdogFeed();   // Calibration takes tens of seconds; each sample is progress
       
       // If we reach this point with required plateau count, calibration succeeded
       if (plateau >= PLATEAU_COUNT) {
@@ -278,6 +279,7 @@ void calibrateFaders() {
       }
       pixels.show();
       delay(100);
+      watchdogFeed();  // ~3 s flash sequence
     }
   }
   

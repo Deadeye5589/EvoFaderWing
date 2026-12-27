@@ -197,6 +197,17 @@ void processSerialCommand(String cmd) {
         // This is the correct method for ALL Teensy models
         _reboot_Teensyduino_();
         
+    } else if (cmd == "WATCHDOG_TEST") {
+        // Deliberate lock-up to verify the hardware watchdog: expect a reboot after ~4 s
+        // with "reset cause ... WATCHDOG" in the next boot log
+        Serial.println("[WDT] Hanging with interrupts off - watchdog should reset the Teensy...");
+        Serial.flush();
+        delay(100);
+        noInterrupts();
+        while (true) {
+            asm volatile("");  // Keep the compiler from removing the endless loop
+        }
+
     } else if (cmd == "REBOOT_NORMAL") {
         Serial.print("[REBOOT] ");
         Serial.print(PROJECT_NAME);

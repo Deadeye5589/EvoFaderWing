@@ -3,6 +3,7 @@
 #include "TouchSensor.h"
 #include "Utils.h"
 #include "i2cPolling.h"
+#include "Watchdog.h"
 
 //================================
 // COMMON GLOBALS
@@ -162,6 +163,7 @@ static bool applyMtchDefaults() {
   const uint8_t hysteresis = (releaseThreshold == 0) ? DEFAULT_HYSTERESIS : releaseThreshold;
 
   for (uint8_t key = 0; key < MTCH2120::KEY_COUNT; ++key) {
+    watchdogFeed();  // ~100 register writes; slow when every I2C transfer runs into its timeout
     const bool enable = key < NUM_FADERS;  // Keys 0-9 on, 10-11 off
     ok &= touchSensor.setKeyEnabled(key, enable);
     ok &= touchSensor.setThreshold(key, threshold);
@@ -844,6 +846,7 @@ static bool initMcp() {
   mcp.setupInterrupts(true, true, LOW);
 
   for (uint8_t pin = 0; pin < 16; pin++) {
+    watchdogFeed();  // ~100 register transfers; slow when every I2C transfer runs into its timeout
     if (bitRead(MCP23017_TOUCH_MASK, pin)) {
       mcp.pinMode(pin, INPUT_PULLUP);
       mcp.setupInterruptPin(pin, CHANGE);

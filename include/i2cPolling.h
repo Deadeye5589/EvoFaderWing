@@ -8,6 +8,7 @@ void setupI2cPolling();
 void handleI2c();
 void pollSlave(uint8_t address, int slaveIndex);
 void resetI2CBus();
+int recoverI2CBus();   // Free a stuck I2C bus (SDA held low); call before Wire.begin(). 0 = free, >0 = clocks used, -1 = still stuck
 void processEncoderData(uint8_t count, uint8_t address);
 void processKeypressData(uint8_t count, uint8_t address);
 void processReleaseAll(uint8_t address);

@@ -4,6 +4,7 @@
 #include "Utils.h"
 #include "FaderControl.h"
 #include "KeyLedControl.h"
+#include "Watchdog.h"
 #include <stdint.h>  // or <cstdint>
 #include <cmath>
 
@@ -342,8 +343,9 @@ void fadeSequence(unsigned long STAGGER_DELAY, unsigned long COLOR_CYCLE_TIME) {
     }
     pixels.show();
     showExecutorStartupFromFaderColors(startupColors10);
-    
+
     delay(10);
+    watchdogFeed();  // Animation length depends on the stagger/cycle arguments
   }
   
   // Final cleanup - ensure all faders are properly reset
@@ -392,5 +394,6 @@ void flashAllFadersRed() {
     invalidateNeoPixelRenderCache();  // Strip shows red, not the cached colors
     updateNeoPixels();
     delay(100);
+    watchdogFeed();
   }
 }

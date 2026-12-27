@@ -8,6 +8,7 @@
 #include "OLED.h"
 #include "NetworkOSC.h"
 #include "NetworkManager.h"
+#include "Watchdog.h"
 #include "KeyLedControl.h"
 #include "Keysend.h"
 #include <stdio.h>
@@ -79,6 +80,7 @@ static bool writeAllToClient(const uint8_t* data, size_t len) {
 
     sent += written;
     lastProgressMs = millis();
+    watchdogFeed();  // A large page over a slow link can take longer than the watchdog timeout
   }
 
   if (sent != len) {

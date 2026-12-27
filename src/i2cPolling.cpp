@@ -107,10 +107,58 @@ static void handleNoResponseMiss(uint8_t address, int slaveIndex) {
   }
 }
 
+// I2C bus recovery: a slave that was mid-transfer when the Teensy reset (e.g. the MCP23017, whose
+// RESET pin is tied high) can keep holding SDA low. Clock SCL up to 9 times until it lets go, then
+// send a STOP. Must be called while Wire is not driving the pins (before Wire.begin()).
+// Returns 0 if the bus was already free, the number of clocks needed, or -1 if SDA stays low.
+static const uint8_t I2C_SDA_PIN = 18;
+static const uint8_t I2C_SCL_PIN = 19;
+
+int recoverI2CBus() {
+  pinMode(I2C_SDA_PIN, INPUT_PULLUP);
+  pinMode(I2C_SCL_PIN, INPUT_PULLUP);
+  delayMicroseconds(10);
+
+  if (digitalRead(I2C_SDA_PIN) == HIGH) {
+    return 0;
+  }
+
+  int clocks = 0;
+  pinMode(I2C_SCL_PIN, OUTPUT_OPENDRAIN);
+  while (clocks < 9 && digitalRead(I2C_SDA_PIN) == LOW) {
+    digitalWrite(I2C_SCL_PIN, LOW);
+    delayMicroseconds(5);
+    digitalWrite(I2C_SCL_PIN, HIGH);
+    delayMicroseconds(5);
+    clocks++;
+  }
+
+  // Generate a STOP (SDA low -> high while SCL high) so the slave state machine is reset
+  pinMode(I2C_SDA_PIN, OUTPUT_OPENDRAIN);
+  digitalWrite(I2C_SDA_PIN, LOW);
+  delayMicroseconds(5);
+  digitalWrite(I2C_SCL_PIN, HIGH);
+  delayMicroseconds(5);
+  digitalWrite(I2C_SDA_PIN, HIGH);
+  delayMicroseconds(5);
+
+  pinMode(I2C_SDA_PIN, INPUT_PULLUP);
+  pinMode(I2C_SCL_PIN, INPUT_PULLUP);
+  delayMicroseconds(10);
+
+  return (digitalRead(I2C_SDA_PIN) == HIGH) ? clocks : -1;
+}
+
 void resetI2CBus() {
   Wire.end();
   delay(1);                  // brief settle to let ICs reset if called from an error
-  Wire.begin();                
+  int recovered = recoverI2CBus();
+  if (recovered > 0) {
+    I2C_ERROR_PRINTF("[I2C] Bus was stuck (SDA low), released after %d clocks", recovered);
+  } else if (recovered < 0) {
+    I2C_ERROR_PRINT("[I2C] Bus stuck: SDA still low after 9 clocks");
+  }
+  Wire.begin();
   Wire.setClock(400000);       // Preserve the existing bus speed for this standalone build
   Wire.setTimeout(5);         // Short timeout to avoid bus hangs
 

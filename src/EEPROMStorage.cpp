@@ -9,6 +9,7 @@
 #include "NetworkManager.h"
 #include "NeoPixelControl.h"
 #include "KeyLedControl.h"
+#include "Watchdog.h"
 #include <string.h>
 
 namespace {
@@ -391,7 +392,9 @@ void resetNetworkDefaults() {
 
   flashAllFadersRed();
   displayShowResetHeader();
+  watchdogFeed();  // The 3 s message display below is close to the 4 s watchdog timeout
   delay(3000);
+  watchdogFeed();
   
    displayIPAddress();
 
