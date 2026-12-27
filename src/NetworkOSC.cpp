@@ -330,9 +330,17 @@ static void applyColorToExecutor(int oscId, const char* colorString) {
   if (oscId >= 201 && oscId <= 210) {
     int faderIndex = getFaderIndexFromID(oscId);
     if (faderIndex >= 0 && faderIndex < NUM_FADERS) {
-      faders[faderIndex].red = r;
-      faders[faderIndex].green = g;
-      faders[faderIndex].blue = b;
+      Fader& f = faders[faderIndex];
+      // Log only real changes (color bundles arrive continuously); shows the raw MA3 string so a
+      // black/"0;0;0;0" color from MA3 can be told apart from a firmware problem
+      if (f.red != r || f.green != g || f.blue != b) {
+        OSC_DEBUG_PRINTF("Fader %d (exec %d) color '%s' -> R%u G%u B%u%s",
+                         faderIndex + 1, oscId, colorString, r, g, b,
+                         (r == 0 && g == 0 && b == 0) ? "  (BLACK = LEDs off)" : "");
+      }
+      f.red = r;
+      f.green = g;
+      f.blue = b;
     }
   }
 }

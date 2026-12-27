@@ -187,6 +187,9 @@ function main(...)
         local execUpdateTypeTag = "," .. string.rep("i", 1 + 10 + #executorsToWatch)
         local colorUpdateTypeTag = "," .. "i" .. string.rep("s", #executorsToWatch)
         local DEBUG_PROXY_LINK = false
+        -- Set to an executor number (e.g. 203) to print where its color comes from; nil = off
+        local DEBUG_COLOR_EXEC = nil
+        local lastColorDebug = nil
 
         local execMetaCache = {}
         local execMetaPageIndex = -1
@@ -479,19 +482,74 @@ function main(...)
 
             local colorValue = "0,0,0,0"
             if wantsColor then
-                local ap = extractCueAppearance(meta.sequenceObject)
-                    or extractAppearance(meta.sequenceObject)
-                    or extractAppearance(meta.sequenceHostObject)
-                    or extractAppearance(meta.primaryObject)
-                    or extractAppearance(meta.handle)
-                    or extractPoolAppearance(meta.handleObject)
-                    or extractPoolAppearance(meta.primaryObject)
-                if ap ~= nil then
-                    colorValue = ap["BACKR"] .. "," .. ap["BACKG"] .. "," .. ap["BACKB"] .. "," .. ap["BACKALPHA"]
+                -- Same lookup order as before; the source name is only used for DEBUG_COLOR_EXEC
+                local sources = {
+                    { "cue appearance (sequence)",  function() return extractCueAppearance(meta.sequenceObject) end },
+                    { "sequence appearance",        function() return extractAppearance(meta.sequenceObject) end },
+                    { "sequence host appearance",   function() return extractAppearance(meta.sequenceHostObject) end },
+                    { "primary object appearance",  function() return extractAppearance(meta.primaryObject) end },
+                    { "executor handle appearance", function() return extractAppearance(meta.handle) end },
+                    { "pool appearance (handle)",   function() return extractPoolAppearance(meta.handleObject) end },
+                    { "pool appearance (primary)",  function() return extractPoolAppearance(meta.primaryObject) end },
+                }
+                -- Color of an appearance: background if it has one (alpha > 0), otherwise the image
+                -- color (appearances can be image-only, e.g. BACK=0,0,0,0 IMAGE=255,147,0,255).
+                -- nil = the appearance carries no color, so the next source is tried.
+                local function appearanceColor(a)
+                    local okB, backAlpha = pcall(function() return tonumber(a["BACKALPHA"]) end)
+                    if okB and backAlpha ~= nil and backAlpha > 0 then
+                        return a["BACKR"] .. "," .. a["BACKG"] .. "," .. a["BACKB"] .. "," .. a["BACKALPHA"]
+                    end
+                    local okI, imageAlpha = pcall(function() return tonumber(a["IMAGEALPHA"]) end)
+                    if okI and imageAlpha ~= nil and imageAlpha > 0 then
+                        return a["IMAGER"] .. "," .. a["IMAGEG"] .. "," .. a["IMAGEB"] .. "," .. a["IMAGEALPHA"]
+                    end
+                    return nil
+                end
+
+                local ap, apSource, apColor = nil, "none", nil
+                for _, src in ipairs(sources) do
+                    local candidate = src[2]()
+                    if candidate ~= nil then
+                        local c = appearanceColor(candidate)
+                        if c ~= nil then
+                            ap, apSource, apColor = candidate, src[1], c
+                            break
+                        end
+                    end
+                end
+
+                if apColor ~= nil then
+                    colorValue = apColor
                 else
                     colorValue = extractThemeColorString(meta.handleObject)
                         or extractThemeColorString(meta.primaryObject)
                         or "255,255,255,255"
+                end
+
+                if DEBUG_COLOR_EXEC ~= nil and execNo == DEBUG_COLOR_EXEC then
+                    local function field(obj, name)
+                        local okF, v = pcall(function() return obj[name] end)
+                        return okF and tostring(v) or "?"
+                    end
+                    local okPref, pref = pcall(function()
+                        return meta.sequenceObject and meta.sequenceObject.preferCueAppearance
+                    end)
+                    local msg = string.format("[ColorDebug] exec %d: object=%s seq=%s preferCueAppearance=%s source=%s",
+                        execNo, tostring(meta.primaryObject), tostring(meta.sequenceObject),
+                        okPref and tostring(pref) or "?", apSource)
+                    if ap ~= nil then
+                        msg = msg .. string.format(" appearance=%s BACK=%s,%s,%s,%s IMAGE=%s,%s,%s,%s COLOR=%s",
+                            tostring(ap),
+                            field(ap, "BACKR"), field(ap, "BACKG"), field(ap, "BACKB"), field(ap, "BACKALPHA"),
+                            field(ap, "IMAGER"), field(ap, "IMAGEG"), field(ap, "IMAGEB"), field(ap, "IMAGEALPHA"),
+                            field(ap, "COLOR"))
+                    end
+                    msg = msg .. " -> sent " .. colorValue
+                    if msg ~= lastColorDebug then
+                        lastColorDebug = msg
+                        Printf(msg)
+                    end
                 end
             end
 
