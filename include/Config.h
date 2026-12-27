@@ -85,6 +85,15 @@ static const uint8_t DEBUG_CONFIG_VERSION = 2;
 // Top-down: strips rotated 180 degrees, so the former bottom pixel is now the top pixel
 // Define FADER_PIXELS_TOPDOWN (e.g. -D FADER_PIXELS_TOPDOWN in platformio.ini) to select top-down mounting
 
+// NeoPixel color order for both strips (fader and executor key LEDs).
+// Default RGB; define NEOPIXEL_GRB (e.g. -D NEOPIXEL_GRB in platformio.ini) for GRB LEDs such as most
+// WS2812B. Symptom of a wrong setting: red shows as green (and orange as lime), blue is unaffected.
+#ifdef NEOPIXEL_GRB
+#define NEOPIXEL_COLOR_ORDER NEO_GRB
+#else
+#define NEOPIXEL_COLOR_ORDER NEO_RGB
+#endif
+
 // Executor key NeoPixel strip (40 keys, 2 pixels each)
 #define NUM_EXECUTORS_TRACKED 40
 #define EXECUTOR_PIXELS_PER_KEY 1

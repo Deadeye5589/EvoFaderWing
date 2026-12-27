@@ -12,7 +12,7 @@
 // GLOBAL NEOPIXEL OBJECT
 //================================
 
-Adafruit_NeoPixel pixels(NUM_PIXELS, NEOPIXEL_PIN, NEO_RGB + NEO_KHZ800);
+Adafruit_NeoPixel pixels(NUM_PIXELS, NEOPIXEL_PIN, NEOPIXEL_COLOR_ORDER + NEO_KHZ800);
 
 
 //================================

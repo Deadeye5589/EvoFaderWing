@@ -6,7 +6,7 @@
 #include <Adafruit_NeoPixel.h>
 
 // Separate strip for the executor keys
-Adafruit_NeoPixel keyPixels(EXECUTOR_LED_COUNT, EXECUTOR_LED_PIN, NEO_RGB + NEO_KHZ800);
+Adafruit_NeoPixel keyPixels(EXECUTOR_LED_COUNT, EXECUTOR_LED_PIN, NEOPIXEL_COLOR_ORDER + NEO_KHZ800);
 
 static bool keyLedsDirty = false;
 
