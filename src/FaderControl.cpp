@@ -230,8 +230,16 @@ void serviceFaderMotion() {
       continue;
     }
 
+    // Soft start: ramp from minPwm to the speed-zone PWM over MOTOR_SOFTSTART_MS so that many motors
+    // starting together (boot, page change) do not pull the supply down with their inrush current
+    int pwm = calculateVelocityPWM(difference);
+    const unsigned long runTime = now - f.motorStartTime;
+    if (runTime < MOTOR_SOFTSTART_MS && pwm > Fconfig.minPwm) {
+      pwm = Fconfig.minPwm + (int)((long)(pwm - Fconfig.minPwm) * (long)runTime / MOTOR_SOFTSTART_MS);
+    }
+
     traceMotion(TRACE_MOTION_DRIVE, i);
-    driveMotorWithPWM(f, difference > 0 ? 1 : -1, calculateVelocityPWM(difference));
+    driveMotorWithPWM(f, difference > 0 ? 1 : -1, pwm);
   }
   traceMotion(TRACE_MOTION_SERVICE_EXIT);
   inService = false;
@@ -240,6 +248,9 @@ void serviceFaderMotion() {
 static void startFaderMove(Fader& f, unsigned long now) {
   if (!f.motorEnabled) {
     return;
+  }
+  if (!f.moving) {
+    f.motorStartTime = now;  // Motor was stopped: start the soft start ramp
   }
   if (!f.moving || f.moveTarget != f.setpoint) {
     f.moveTarget = f.setpoint;

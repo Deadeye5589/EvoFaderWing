@@ -33,6 +33,7 @@ void initializeFaders() {
     faders[i].retryPending = false;
     faders[i].retryAt = 0;
     faders[i].failFlashUntil = 0;
+    faders[i].motorStartTime = 0;
     faders[i].lastReportedValue = -1;
     faders[i].lastAnalogValue = -1;
     faders[i].lastSampledOscValue = -1;

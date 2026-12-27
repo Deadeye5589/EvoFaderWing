@@ -1,4 +1,4 @@
--- EvoFaderWing 0.4 OSC script for syncing EVOFaderWing using OSC
+-- EvoFaderWing 0.5 OSC script for syncing EVOFaderWing using OSC
 -- Sends execUpdate (page + faders + exec status) and colorUpdate for all Execs and Faders
 -- OSC sent when data has changed or after autoResendInterval
 --
@@ -19,17 +19,17 @@ local function StartGui()
     local isRunning = GetVar(GlobalVars(), "EvoFaderWingRunning") == true
 
     local descTable = {
-        title = "EvoFaderWing0.4 OSC Control",
+        title = "EvoFaderWing0.5 OSC Control",
         caller = GetFocusDisplay(),
         add_args = {FilterSupport = "Yes"},
     }
 
     if isRunning then
         descTable.items = {"Stop", "Force Reload"}
-        descTable.message = "EvoFaderWing0.4 OSC is RUNNING"
+        descTable.message = "EvoFaderWing0.5 OSC is RUNNING"
     else
         descTable.items = {"Start", "Force Reload"}
-        descTable.message = "EvoFaderWing0.4 OSC is STOPPED"
+        descTable.message = "EvoFaderWing0.5 OSC is STOPPED"
     end
 
     local index, name = PopupInput(descTable)
@@ -40,7 +40,7 @@ function main(...)
     local index, name = StartGui()
 
     if name == "Start" then
-        Printf("Starting EvoFaderWing0.4 OSC...")
+        Printf("Starting EvoFaderWing0.5 OSC...")
 
         SetVar(GlobalVars(), "EvoFaderWingRunning", true)
 
@@ -616,7 +616,7 @@ function main(...)
             return math.min(255, math.max(0, math.floor(m1 / 100 * m2 / 100 * m3 / 100 * m4 / 100 * 255 + 0.5)))
         end
 
-        Printf("start EvoFaderWing0.4 OSC - fader values/colors + executor status (101-410)")
+        Printf("start EvoFaderWing0.5 OSC - fader values/colors + executor status (101-410)")
         if autoResendInterval > 0 then
             Printf(string.format("autoResendInterval: %d (every %.2f seconds)", autoResendInterval, ticksToSeconds(autoResendInterval)))
         else
@@ -1017,7 +1017,7 @@ function main(...)
         clearHooks()
 
     elseif name == "Stop" then
-        Printf("Stopping EvoFaderWing0.4 OSC...")
+        Printf("Stopping EvoFaderWing0.5 OSC...")
         SetVar(GlobalVars(), "EvoFaderWingRunning", false)
 
     elseif name == "Force Reload" then

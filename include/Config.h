@@ -9,7 +9,7 @@
 // IDENTITY
 //================================
 #define PROJECT_NAME "EvoFaderWing"
-#define SW_VERSION      "0.4"
+#define SW_VERSION      "0.5"
 
 //================================
 // DEBUG CHANNELS
@@ -56,6 +56,8 @@ static const uint8_t DEBUG_CONFIG_VERSION = 2;
 #define FADER_MOVE_TIMEOUT     2000   // Time in MS a fader must not be moving before force stopped
 #define RETRY_INTERVAL         1000    // How long before trying to move a stuck fader
 #define FADER_MAX_FAILURES       3     // Consecutive timeouts before disabling a fader motor
+#define MOTOR_SOFTSTART_MS     200     // PWM ramps from MIN_PWM to the target over this time when a motor starts,
+                                       // to limit the inrush current when many motors start at once
 
 // Fader position tolerances
 #define TARGET_TOLERANCE 1       // OSC VALUE How close the fader must be to setpoint to consider "done"
@@ -232,6 +234,7 @@ struct Fader {
   bool retryPending;                // A timed-out move will be retried at retryAt
   unsigned long retryAt;
   unsigned long failFlashUntil;     // Pixels flash red until this time after a move timeout
+  unsigned long motorStartTime;     // When the current move started driving the motor (soft start ramp)
 
   uint8_t lastReportedValue;    // Last value printed or sent
   uint8_t lastSentOscValue;     // Last value sent via OSC
