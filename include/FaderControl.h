@@ -26,6 +26,7 @@ void resetFaderOwnership();  // Clear manualOverride on all faders (call on desk
 
 
 int readFadertoOSC(Fader& f);
+int readFaderAnalog(uint8_t pin);  // Use instead of analogRead() for fader pins (guards against nesting via yield())
 int getFaderIndexFromID(int id);
 
 // Fader retry

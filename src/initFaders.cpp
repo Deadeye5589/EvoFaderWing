@@ -156,7 +156,7 @@ void calibrateFaders() {
         break;  // Exit the loop
       }
       
-      int val = analogRead(f.analogPin);
+      int val = readFaderAnalog(f.analogPin);
       plateau = (abs(val - last) < PLATEAU_THRESH) ? plateau + 1 : 0;
       last = val;
       delay(10);
@@ -198,7 +198,7 @@ void calibrateFaders() {
         break;  // Exit the loop
       }
       
-      int val = analogRead(f.analogPin);
+      int val = readFaderAnalog(f.analogPin);
       plateau = (abs(val - last) < PLATEAU_THRESH) ? plateau + 1 : 0;
       last = val;
       delay(10);
@@ -251,7 +251,7 @@ void calibrateFaders() {
     }
     
     // Reset setpoint
-    f.setpoint = analogRead(f.analogPin);
+    f.setpoint = readFaderAnalog(f.analogPin);
   }
 
   // Flash failed faders at 10Hz for ~3 seconds to highlight issues

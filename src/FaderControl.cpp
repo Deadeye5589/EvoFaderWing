@@ -143,7 +143,25 @@ static void handleFaderMoveTimeout(Fader& f, unsigned long now) {
   }
 }
 
+// True while a fader ADC conversion is running. Teensy 4 analogRead() calls yield() while it waits,
+// and yield() runs serviceFaderMotion() via the EventResponder hook. A nested analogRead() there
+// would steal the outer conversion's "complete" flag and leave the outer call waiting forever.
+static volatile bool faderAdcBusy = false;
+
+int readFaderAnalog(uint8_t pin) {
+  faderAdcBusy = true;
+  int value = analogRead(pin);
+  faderAdcBusy = false;
+  return value;
+}
+
 void serviceFaderMotion() {
+  static bool inService = false;
+  // Never run inside a fader analogRead() or inside itself (both reachable through yield())
+  if (inService || faderAdcBusy) {
+    return;
+  }
+
   static unsigned long lastServiceUs = 0;
   const unsigned long nowUs = micros();
   if (nowUs - lastServiceUs < FADER_SERVICE_INTERVAL_US) {
@@ -156,6 +174,7 @@ void serviceFaderMotion() {
     return;
   }
 
+  inService = true;
   const unsigned long now = millis();
 
   for (int i = 0; i < NUM_FADERS; i++) {
@@ -206,6 +225,7 @@ void serviceFaderMotion() {
 
     driveMotorWithPWM(f, difference > 0 ? 1 : -1, calculateVelocityPWM(difference));
   }
+  inService = false;
 }
 
 static void startFaderMove(Fader& f, unsigned long now) {
@@ -366,7 +386,7 @@ void handleFaders() {
 
 // Read fader analog pin and return OSC value (0-100) using fader's calibrated range, with clamping at both ends
 int readFadertoOSC(Fader& f) {
-  int analogValue = analogRead(f.analogPin);
+  int analogValue = readFaderAnalog(f.analogPin);
 
   // Suppress tiny jitter in the raw reading to avoid 0/1 flicker in OSC
   if (f.lastAnalogValue >= 0) {
