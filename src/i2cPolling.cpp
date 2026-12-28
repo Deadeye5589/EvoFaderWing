@@ -338,8 +338,15 @@ void processEncoderData(uint8_t count, uint8_t address) {
     uint8_t velocity = Wire.read();        
     
     uint8_t encoderNumber = encoderWithDir & 0x7F;  
-    bool isPositive = (encoderWithDir & 0x80) != 0; 
-    
+    bool isPositive = (encoderWithDir & 0x80) != 0;
+
+// Rotary encoder direction (all 20 encoders on the ATmega I2C slaves).
+// Define ENCODER_REVERSE_DIRECTION (e.g. -D ENCODER_REVERSE_DIRECTION in platformio.ini) if turning
+// clockwise decreases the value in MA3; the Teensy then flips the direction of every encoder step.
+#ifdef ENCODER_REVERSE_DIRECTION
+    isPositive = !isPositive;  // Encoders wired/mounted the other way round (see Config.h)
+#endif
+
     // Validate encoder number and velocity
     if (encoderNumber < 1 || encoderNumber > 20) {
       I2C_ERROR_PRINTF("[I2C] WARN Invalid encoder number: %d", encoderNumber);
